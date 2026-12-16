@@ -1,0 +1,6 @@
+{
+  "code": "APP_UNAVAILABLE",
+  "message": "No se completó la operación",
+  "request_id": "fixture",
+  "field_errors": []
+}

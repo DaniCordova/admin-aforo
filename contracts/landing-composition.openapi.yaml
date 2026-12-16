@@ -1,0 +1,68 @@
+openapi: 3.1.0
+info:
+  title: Aforo Admin para el servidor WEB
+  version: 1.1.0
+paths:
+  /api/v1/internal/landing/composition:
+    get:
+      operationId: composition
+      description: Requiere audiencia de ADMIN y scope landing.read. Aplicar las exclusiones antes de paginar en APP.
+      security:
+        - service: []
+      responses:
+        '200':
+          description: Descartar al alcanzar valid_until. Los ocultos siguen excluidos aunque no haya tarjetas.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [schema_version, published_revision, generated_at, valid_until, sections, excluded_event_refs]
+                properties:
+                  schema_version: {const: 1}
+                  published_revision: {type: integer, minimum: 0}
+                  generated_at: {type: string, format: date-time}
+                  valid_until: {type: string, format: date-time}
+                  sections:
+                    type: array
+                    minItems: 3
+                    maxItems: 3
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [key, layout, capacity, items]
+                      properties:
+                        key: {enum: [HERO, FEATURED, UPCOMING]}
+                        layout: {enum: [CAROUSEL, LARGE_CARDS, GRID]}
+                        capacity: {type: [integer, 'null']}
+                        items:
+                          type: array
+                          items:
+                            type: object
+                            additionalProperties: false
+                            required: [organization_id, event_id, position, slug, sponsored]
+                            properties:
+                              organization_id: {type: string, format: uuid}
+                              event_id: {type: string, format: uuid}
+                              position: {type: integer, minimum: 1}
+                              slug: {type: string, minLength: 1}
+                              sponsored: {type: boolean}
+                  excluded_event_refs:
+                    type: array
+                    uniqueItems: true
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [organization_id, event_id]
+                      properties:
+                        organization_id: {type: string, format: uuid}
+                        event_id: {type: string, format: uuid}
+        '401': {description: Token ausente o inválido}
+        '403': {description: Falta landing.read}
+        '503': {description: Composición no verificable. Mostrar indisponibilidad si venció la última respuesta.}
+components:
+  securitySchemes:
+    service:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

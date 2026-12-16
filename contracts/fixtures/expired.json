@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "published_revision": 1,
+  "generated_at": "2027-01-01T00:00:00Z",
+  "valid_until": "2027-01-01T00:00:30Z",
+  "sections": [
+    {
+      "key": "HERO",
+      "layout": "CAROUSEL",
+      "capacity": 3,
+      "items": [
+        {
+          "organization_id": "00000000-0000-4000-8000-000000000001",
+          "event_id": "00000000-0000-4000-8000-000000000002",
+          "slug": "noche-de-jazz",
+          "position": 1,
+          "sponsored": true
+        }
+      ]
+    },
+    {
+      "key": "FEATURED",
+      "layout": "LARGE_CARDS",
+      "capacity": 6,
+      "items": []
+    },
+    {
+      "key": "UPCOMING",
+      "layout": "GRID",
+      "capacity": null,
+      "items": []
+    }
+  ],
+  "excluded_event_refs": [
+    {
+      "organization_id": "00000000-0000-4000-8000-000000000001",
+      "event_id": "00000000-0000-4000-8000-000000000002"
+    }
+  ]
+}

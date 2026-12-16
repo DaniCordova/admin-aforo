@@ -1,0 +1,795 @@
+<div class="progress" *ngIf="busy"></div>
+@if (ready && !me) {
+  <main class="auth-wrapper">
+    <section class="auth-card">
+      <div class="auth-logo">
+        <h2>Aforo</h2>
+        <p class="subtitle">
+          {{
+            route === "login"
+              ? "Panel de gestión"
+              : route === "activate"
+                ? "Activa tu cuenta"
+                : route === "reset"
+                  ? "Nueva contraseña"
+                  : "Recuperar acceso"
+          }}
+        </p>
+      </div>
+      <div role="alert" class="alert alert-error" *ngIf="error">
+        {{ error }}
+      </div>
+      <div role="status" class="alert alert-success" *ngIf="msg">{{ msg }}</div>
+      @if (needsLink && !token) {
+        <p>
+          Abre el enlace completo del correo más reciente para definir tu
+          contraseña.
+        </p>
+        <a href="/recovery">Solicitar otro enlace</a>
+      } @else {
+        <form #login="ngForm" (ngSubmit)="login.valid && auth()" novalidate>
+          @if (route === "login" || route === "recovery") {
+            <div class="form-group">
+              <label for="email"
+                >Correo electrónico <span class="required">*</span></label
+              >
+              <input
+                id="email"
+                type="email"
+                name="email"
+                autocomplete="email"
+                placeholder="nombre@empresa.com"
+                [(ngModel)]="email"
+                required
+                email
+                #address="ngModel"
+              />
+              @if (login.submitted && address.invalid) {
+                <small role="alert" class="form-error">{{
+                  address.errors?.["required"]
+                    ? "Campo requerido"
+                    : "Formato de correo inválido"
+                }}</small>
+              }
+            </div>
+          }
+          @if (route !== "recovery") {
+            <div class="form-group">
+              <label for="password"
+                >Contraseña <span class="required">*</span></label
+              >
+              <div class="input-pwd">
+                <input
+                  id="password"
+                  [type]="showPwd ? 'text' : 'password'"
+                  name="password"
+                  [autocomplete]="
+                    route === 'login' ? 'current-password' : 'new-password'
+                  "
+                  placeholder="••••••••"
+                  [(ngModel)]="password"
+                  #pwd="ngModel"
+                  required
+                  [pattern]="
+                    route === 'login'
+                      ? '.*'
+                      : '(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9]).{8,200}'
+                  "
+                />
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-icon pwd-toggle"
+                  [attr.aria-label]="
+                    showPwd ? 'Ocultar clave' : 'Mostrar clave'
+                  "
+                  (click)="showPwd = !showPwd"
+                >
+                  {{ showPwd ? "🙈" : "👁" }}
+                </button>
+              </div>
+              @if (route !== "login") {
+                <span
+                  >De 8 a 200 caracteres, con mayúscula, minúscula, número y
+                  símbolo.</span
+                >
+              }
+              @if (login.submitted && pwd.invalid) {
+                <small role="alert" class="form-error">{{
+                  pwd.errors?.["required"]
+                    ? "Campo requerido"
+                    : "Revisa la contraseña"
+                }}</small>
+              }
+            </div>
+          }
+          <p class="text-sm text-mute mt-1">
+            <a [href]="route === 'login' ? '/recovery' : '/login'">{{
+              route === "login"
+                ? "¿Olvidaste tu contraseña?"
+                : "Volver al inicio"
+            }}</a>
+          </p>
+          <div class="auth-actions">
+            <button class="btn btn-primary w-100" [disabled]="busy">
+              {{ route === "login" ? "Iniciar sesión" : "Continuar" }}
+            </button>
+          </div>
+        </form>
+      }
+    </section>
+  </main>
+}
+@if (me) {
+  <div class="shell" [class.sidebar-collapsed]="!sidebarOpen">
+    <!-- ── Sidebar ──────────────────────────────────────────────────────────── -->
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <span class="brand-logo">Aforo</span>
+      </div>
+
+      <nav class="sidebar-nav">
+        @for (s of screens; track s[0]) {
+          @if (can(s[2])) {
+            <button
+              class="nav-item"
+              [attr.aria-label]="s[1]"
+              [title]="s[1]"
+              [class.active]="route === s[0]"
+              (click)="go(s[0])"
+            >
+              <span class="nav-icon">{{ icons[s[0]] }}</span
+              ><span class="nav-label">{{ s[1] }}</span>
+            </button>
+          }
+        }
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="user-info">
+          <div class="user-avatar">{{ me.full_name?.charAt(0) }}</div>
+          <div class="user-details">
+            <div class="user-name">{{ me.full_name }}</div>
+            <div class="user-role">{{ me.role }}</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ── Main area ──────────────────────────────────────────────────────── -->
+    <div class="main">
+      <!-- Header -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button
+            class="btn btn-ghost btn-icon"
+            (click)="sidebarOpen = !sidebarOpen"
+            title="Alternar menú"
+          >
+            ☰
+          </button>
+          <span class="org-name">{{ "Aforo Admin" }}</span>
+        </div>
+        <div class="topbar-right">
+          <span class="user-label">
+            {{ me.full_name }}
+            <span class="text-mute"> · {{ me.role }}</span>
+          </span>
+          <button class="btn btn-secondary btn-sm" (click)="logout()">
+            Cerrar sesión
+          </button>
+        </div>
+      </header>
+
+      <!-- Content -->
+      <main class="content">
+        <div class="page-content">
+          <div role="alert" class="alert alert-error" *ngIf="error">
+            {{ error }}
+          </div>
+          <div role="status" class="alert alert-success" *ngIf="msg">
+            {{ msg }}
+          </div>
+          @if (me.mode === "stub") {
+            <div class="alert alert-warning">
+              Modo simulado · El catálogo usa datos de prueba
+            </div>
+          }
+          @if (data.stale || catalogStale) {
+            <p role="alert">
+              El catálogo está desactualizado. Verifica la conexión con Aforo.
+            </p>
+          }
+          <header class="page-header">
+            <h1>{{ title }}</h1>
+            @if (route === "dashboard") {
+              <span class="text-mute text-sm"
+                >Bienvenido, {{ me.full_name }}</span
+              >
+            }
+            @if (
+              route === "users" ||
+              (route === "promotions" && can("promotions:write"))
+            ) {
+              <button class="btn btn-primary" (click)="edit()">
+                {{ route === "users" ? "Invitar usuario" : "Nueva campaña" }}
+              </button>
+            }
+          </header>
+          @if (route === "403" || route === "404") {
+            <h2>
+              {{
+                route === "403" ? "Acceso restringido" : "Página no encontrada"
+              }}
+            </h2>
+          } @else if (route === "dashboard") {
+            @if (data.available === false) {
+              <p role="alert">Catálogo no disponible. Datos parciales.</p>
+            }
+            <div class="metrics-grid">
+              @for (
+                k of [
+                  ["organizations", "Organizaciones"],
+                  ["events", "Eventos"],
+                  ["promotions", "Campañas"],
+                  [
+                    "published_revision",
+                    "Versión
+      publicada",
+                  ],
+                ];
+                track k[0]
+              ) {
+                <div class="metric-card">
+                  <div class="metric-label">{{ k[1] }}</div>
+                  <div class="metric-value">{{ data[k[0]] ?? "—" }}</div>
+                </div>
+              }
+            </div>
+            <article class="card card-body">
+              <h2>Landing en línea</h2>
+              @for (s of data.composition?.sections; track s.key) {
+                <div class="row">
+                  <b>{{ s.key }}</b
+                  ><span>{{ s.items.length }} posiciones visibles</span>
+                </div>
+              }
+              <p>Actualización {{ data.updated_at | date: "short" }}</p>
+              <button class="btn btn-secondary btn-sm" (click)="go('landing')">
+                Ver composición →
+              </button>
+            </article>
+          } @else if (route === "landing") {
+            <button
+              class="btn btn-secondary btn-sm"
+              *ngIf="error && dirty"
+              (click)="go('landing')"
+            >
+              Recargar desde el servidor
+            </button>
+            <div class="actions">
+              <span
+                >Borrador {{ data.revision }}
+                {{ dirty ? "• sin guardar" : "" }} · Publicada
+                {{ data.published_revision }}</span
+              >
+              <button
+                class="btn btn-secondary btn-sm"
+                (click)="landing('preview')"
+              >
+                Vista previa
+              </button>
+              @if (can("landing:write")) {
+                <button
+                  class="btn btn-secondary btn-sm"
+                  [disabled]="busy || !dirty"
+                  (click)="landing('draft')"
+                >
+                  Guardar borrador</button
+                ><button
+                  class="btn btn-primary"
+                  [disabled]="dirty || busy"
+                  (click)="landing('publish')"
+                >
+                  Publicar
+                </button>
+              }
+            </div>
+            @if (preview) {
+              <article class="card card-body" [class.mobile]="mobile">
+                <button
+                  class="btn btn-secondary btn-sm"
+                  (click)="mobile = !mobile"
+                >
+                  {{ mobile ? "Escritorio" : "Móvil" }}
+                </button>
+                @for (s of preview.sections; track s.key) {
+                  <h3>{{ s.key }}</h3>
+                  <div class="cards">
+                    @for (e of s.items; track e.event_id) {
+                      <div class="card">
+                        {{ name(e)
+                        }}<small *ngIf="e.sponsored">Patrocinado</small>
+                      </div>
+                    }
+                  </div>
+                }
+              </article>
+            }
+            <div class="editor" cdkDropListGroup>
+              @if (can("landing:write")) {
+                <article class="card card-body">
+                  <h2>Catálogo</h2>
+                  <input
+                    placeholder="Buscar evento"
+                    aria-label="Buscar evento"
+                    [(ngModel)]="q"
+                  />
+                  <button
+                    class="btn btn-secondary btn-sm"
+                    (click)="findEvents()"
+                  >
+                    Buscar
+                  </button>
+                  <div *ngIf="eventPages > 1">
+                    <button
+                      class="btn btn-secondary btn-sm"
+                      [disabled]="!eventPage"
+                      (click)="findEvents(eventPage - 1)"
+                    >
+                      Anterior</button
+                    >{{ eventPage + 1 }} / {{ eventPages
+                    }}<button
+                      class="btn btn-secondary btn-sm"
+                      [disabled]="eventPage + 1 >= eventPages"
+                      (click)="findEvents(eventPage + 1)"
+                    >
+                      Siguiente
+                    </button>
+                  </div>
+                  <div
+                    cdkDropList
+                    [cdkDropListSortingDisabled]="true"
+                    [cdkDropListEnterPredicate]="reject"
+                  >
+                    @for (e of choices; track e.event_id) {
+                      <div cdkDrag [cdkDragData]="e" class="ticket">
+                        {{ name(e) }}<small>{{ e.organization_name }}</small>
+                        @for (s of sections; track s.key) {
+                          <button
+                            class="btn btn-secondary btn-sm"
+                            (click)="place(e, s, s.items.length)"
+                          >
+                            + {{ s.key }}
+                          </button>
+                        }
+                      </div>
+                    }
+                  </div>
+                </article>
+              }
+              <div>
+                @for (s of sections; track s.key) {
+                  <article class="card card-body">
+                    <h2>
+                      {{ s.key }} · {{ s.items.length }} / {{ s.capacity }}
+                    </h2>
+                    <div
+                      class="drop"
+                      cdkDropList
+                      [cdkDropListDisabled]="!can('landing:write')"
+                      [cdkDropListData]="s"
+                      (cdkDropListDropped)="drop($event)"
+                    >
+                      @for (e of s.items; track e.event_id; let i = $index) {
+                        <div class="ticket" cdkDrag [cdkDragData]="e">
+                          <b>{{ i + 1 }}. {{ name(e) }}</b>
+                          @if (can("landing:write")) {
+                            <div class="actions">
+                              <button
+                                class="btn btn-secondary btn-sm"
+                                [disabled]="!i"
+                                (click)="place(e, s, i - 1)"
+                              >
+                                Subir</button
+                              ><button
+                                class="btn btn-secondary btn-sm"
+                                [disabled]="i === s.items.length - 1"
+                                (click)="place(e, s, i + 1)"
+                              >
+                                Bajar
+                              </button>
+                              @for (dest of sections; track dest.key) {
+                                @if (dest !== s) {
+                                  <button
+                                    class="btn btn-secondary btn-sm"
+                                    (click)="place(e, dest, dest.items.length)"
+                                  >
+                                    → {{ dest.key }}
+                                  </button>
+                                }
+                              }
+                              <button
+                                class="btn btn-secondary btn-sm"
+                                (click)="place(e, null, 0)"
+                              >
+                                Quitar
+                              </button>
+                            </div>
+                          }
+                        </div>
+                      } @empty {
+                        <p>Sin eventos fijados</p>
+                      }
+                    </div>
+                  </article>
+                }
+                <article class="card card-body">
+                  <h2>Historial</h2>
+                  @for (v of versions; track v.id) {
+                    <div class="row">
+                      Versión {{ v.version }} ·
+                      {{ v.published_at | date: "short"
+                      }}<button
+                        class="btn btn-secondary btn-sm"
+                        *ngIf="can('landing:write')"
+                        (click)="landing('versions/' + v.id + '/restore')"
+                      >
+                        Restaurar
+                      </button>
+                    </div>
+                  }
+                </article>
+              </div>
+            </div>
+          } @else {
+            @if (form) {
+              <article class="card card-body">
+                <form (ngSubmit)="save()">
+                  @if (route === "users") {
+                    <label
+                      >Nombre<input
+                        required
+                        name="name"
+                        [(ngModel)]="form.full_name"
+                    /></label>
+                    <label
+                      >Correo<input
+                        required
+                        type="email"
+                        name="email"
+                        [disabled]="form.id"
+                        [(ngModel)]="form.email"
+                    /></label>
+                    <label
+                      >Rol<select name="role" [(ngModel)]="form.role">
+                        <option>AUDITOR</option>
+                        <option>CONTENT_MANAGER</option>
+                        <option>PLATFORM_ADMIN</option>
+                      </select></label
+                    >
+                  } @else {
+                    <p>
+                      Los cambios pueden ser inmediatos. Fechas en
+                      America/Mazatlan.
+                    </p>
+                    <div *ngIf="eventPages > 1 && !form.id">
+                      <button
+                        class="btn btn-secondary btn-sm"
+                        type="button"
+                        [disabled]="!eventPage"
+                        (click)="findEvents(eventPage - 1)"
+                      >
+                        Anterior</button
+                      >{{ eventPage + 1 }} / {{ eventPages
+                      }}<button
+                        class="btn btn-secondary btn-sm"
+                        type="button"
+                        [disabled]="eventPage + 1 >= eventPages"
+                        (click)="findEvents(eventPage + 1)"
+                      >
+                        Siguiente
+                      </button>
+                    </div>
+                    <label
+                      >Evento<select
+                        name="event"
+                        required
+                        [disabled]="form.id"
+                        [(ngModel)]="form.event_id"
+                      >
+                        @for (e of events; track e.event_id) {
+                          <option [value]="e.event_id" [disabled]="!e.eligible">
+                            {{ e.name }} · {{ e.organization_name }}
+                          </option>
+                        }
+                      </select></label
+                    >
+                    <label
+                      >Nivel<select name="tier" [(ngModel)]="form.tier">
+                        <option>PREMIUM</option>
+                        <option>FEATURED</option>
+                      </select></label
+                    >
+                    <label
+                      >Origen<select
+                        name="origin"
+                        [disabled]="form.id"
+                        [(ngModel)]="form.origin"
+                      >
+                        <option>EDITORIAL</option>
+                        <option>PAID</option>
+                      </select></label
+                    >
+                    <label *ngIf="form.origin === 'PAID'"
+                      >Importe MXN<input
+                        type="number"
+                        required
+                        min="0.01"
+                        step="0.01"
+                        name="amount"
+                        [(ngModel)]="form.amount"
+                    /></label>
+                    <label
+                      >Posición<input
+                        required
+                        type="number"
+                        min="1"
+                        name="position"
+                        [(ngModel)]="form.position"
+                    /></label>
+                    <label
+                      >Inicio<input
+                        type="datetime-local"
+                        required
+                        name="start"
+                        [(ngModel)]="form.starts_at"
+                    /></label>
+                    <label
+                      >Fin<input
+                        type="datetime-local"
+                        required
+                        name="end"
+                        [(ngModel)]="form.ends_at"
+                    /></label>
+                    <label
+                      >Notas<input name="notes" [(ngModel)]="form.notes"
+                    /></label>
+                  }
+                  <div>
+                    <button
+                      class="btn btn-secondary btn-sm"
+                      type="button"
+                      (click)="form = null"
+                    >
+                      Cancelar</button
+                    ><button class="btn btn-primary" [disabled]="busy">
+                      Guardar
+                    </button>
+                  </div>
+                </form>
+              </article>
+            }
+            <form class="filters" (ngSubmit)="search()">
+              <input
+                name="query"
+                aria-label="Buscar"
+                placeholder="Buscar…"
+                [(ngModel)]="q"
+              />
+              <input
+                *ngIf="route === 'events'"
+                name="city"
+                placeholder="Ciudad"
+                [(ngModel)]="filter"
+              />
+              <input
+                *ngIf="route === 'users' || route === 'organizations'"
+                name="status"
+                placeholder="Estado"
+                [(ngModel)]="status"
+              />
+              <button class="btn btn-secondary btn-sm">Buscar</button
+              ><span>{{ data.total_elements }} registros</span>
+            </form>
+            <article class="card">
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>{{ title }}</th>
+                      <th>
+                        {{ route === "audit-logs" ? "Entidad" : "Estado" }}
+                      </th>
+                      <th>Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (e of data.content; track $index) {
+                      <tr>
+                        <td>
+                          <div class="d-flex align-center gap-2">
+                            <img
+                              *ngIf="e.cover_image_url?.startsWith('https://')"
+                              [src]="e.cover_image_url"
+                              referrerpolicy="no-referrer"
+                              width="88"
+                              height="55"
+                              alt=""
+                            />
+                            <div>
+                              <b>{{
+                                e.name || e.full_name || e.action || name(e)
+                              }}</b
+                              ><small>{{
+                                e.organization_name ||
+                                  e.email ||
+                                  e.tier ||
+                                  e.created_at ||
+                                  e.organization_id
+                              }}</small>
+                            </div>
+                          </div>
+                        </td>
+                        <td>
+                          <span
+                            class="badge"
+                            [ngClass]="
+                              ['ACTIVE', 'PUBLISHED'].includes(
+                                e.status ||
+                                  e.publication_status ||
+                                  e.effective_status
+                              )
+                                ? 'badge-active'
+                                : 'badge-auditor'
+                            "
+                            >{{
+                              e.status ||
+                                e.publication_status ||
+                                e.effective_status ||
+                                e.entity_type
+                            }}
+                            {{ e.delivery_status }} {{ e.reason }}</span
+                          >
+                        </td>
+                        <td>
+                          <div class="actions">
+                            <button
+                              class="btn btn-secondary btn-sm"
+                              (click)="detail = detail === e ? null : e"
+                            >
+                              Detalle
+                            </button>
+                            @if (route === "events") {
+                              <a [href]="url(e)" target="_blank" rel="noopener"
+                                >Ver evento</a
+                              >
+                              <button
+                                class="btn btn-secondary btn-sm"
+                                *ngIf="can('landing:publish')"
+                                (click)="action(e, 'visibility')"
+                              >
+                                {{ e.hidden ? "Rehabilitar" : "Ocultar" }}
+                              </button>
+                            }
+                            @if (route === "users") {
+                              <button
+                                class="btn btn-secondary btn-sm"
+                                (click)="edit(e)"
+                              >
+                                Editar</button
+                              ><button
+                                class="btn btn-secondary btn-sm"
+                                (click)="
+                                  action(
+                                    e,
+                                    e.status === 'DISABLED'
+                                      ? 'reactivate'
+                                      : 'deactivate'
+                                  )
+                                "
+                              >
+                                {{
+                                  e.status === "DISABLED"
+                                    ? "Reactivar"
+                                    : "Desactivar"
+                                }}</button
+                              ><button
+                                class="btn btn-secondary btn-sm"
+                                (click)="action(e, 'revoke-sessions')"
+                              >
+                                Revocar sesiones
+                              </button>
+                            }
+                            @if (
+                              route === "promotions" &&
+                              can("promotions:write") &&
+                              !["FINISHED", "CANCELLED"].includes(
+                                e.effective_status
+                              )
+                            ) {
+                              <button
+                                class="btn btn-secondary btn-sm"
+                                (click)="edit(e)"
+                              >
+                                Editar</button
+                              ><button
+                                class="btn btn-secondary btn-sm"
+                                (click)="
+                                  action(
+                                    e,
+                                    e.operational_status === 'PAUSED'
+                                      ? 'resume'
+                                      : 'pause'
+                                  )
+                                "
+                              >
+                                {{
+                                  e.operational_status === "PAUSED"
+                                    ? "Reanudar"
+                                    : "Pausar"
+                                }}
+                              </button>
+                              <button
+                                class="btn btn-secondary btn-sm"
+                                (click)="action(e, 'cancel')"
+                              >
+                                Cancelar</button
+                              ><button
+                                class="btn btn-secondary btn-sm"
+                                *ngIf="
+                                  can('promotions:payment_write') &&
+                                  e.payment_status === 'PENDING'
+                                "
+                                (click)="action(e, 'payment')"
+                              >
+                                Registrar pago
+                              </button>
+                            }
+                          </div>
+                        </td>
+                      </tr>
+                      @if (detail === e) {
+                        <tr>
+                          <td colspan="3">
+                            <dl>
+                              @for (field of e | keyvalue; track field.key) {
+                                <dt>{{ field.key }}</dt>
+                                <dd>{{ field.value ?? "—" }}</dd>
+                              }
+                            </dl>
+                          </td>
+                        </tr>
+                      }
+                    } @empty {
+                      <tr>
+                        <td colspan="3" class="text-center">
+                          Sin registros para mostrar
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+              <div class="actions">
+                <button
+                  class="btn btn-secondary btn-sm"
+                  [disabled]="page === 0"
+                  (click)="search(page - 1)"
+                >
+                  Anterior</button
+                >{{ page + 1 }} / {{ data.total_pages || 1
+                }}<button
+                  class="btn btn-secondary btn-sm"
+                  [disabled]="page + 1 >= data.total_pages"
+                  (click)="search(page + 1)"
+                >
+                  Siguiente
+                </button>
+              </div>
+            </article>
+          }
+        </div>
+      </main>
+    </div>
+  </div>
+}
